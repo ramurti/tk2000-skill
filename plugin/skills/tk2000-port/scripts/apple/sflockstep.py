@@ -395,6 +395,15 @@ def main():
     pt.key = ao.key
     loaded, code, lc1 = build_port(ao, pt, U)
     import sfrelocs
+    # o trecho que o t25 copia para $67AE ao preparar o cenário: num estado salvo depois da cópia, a memória
+    # do Apple tem a versão do Apple; o porte copia a versão relocada (o modelo do t25 do porte)
+    t25o, t25p = sfrelocs._track(25), open(os.path.join(ROOT, 'build', 'tk', 't25.bin'), 'rb').read()
+    for lo, hi in sfrelocs.TEMPLATES['t25']:
+        blk = t25o[lo - 0xD000:hi - 0xD000 + 1]
+        if bytes(ao.ram[sfrelocs.TEMPLATE_DEST:sfrelocs.TEMPLATE_DEST + len(blk)]) == blk:
+            for k in range(len(blk)):
+                pt.write(sfrelocs.TEMPLATE_DEST + k, t25p[lo - 0xD000 + k])
+            print('modelo do t25 em $%04X: $%04X-$%04X (a versão do porte)' % (sfrelocs.TEMPLATE_DEST, lo, hi))
     owned = set()                                       # bytes que o porte acrescenta: fora da conferência
     for x, b in sfrelocs.LAYER.items():
         for k, v in enumerate(b):

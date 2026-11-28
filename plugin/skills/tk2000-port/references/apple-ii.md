@@ -370,6 +370,20 @@ somado ao chão vira branco, e o bit 7 tinge o resto do byte. O que funcionou:
 - **Lugar livre:** a página da pilha abaixo do ponto mais fundo medido (ali, `$0185-$01D0`; a pilha não passou
   de `$01EE`).
 
+### 9.6e Vencer a missão sem jogar até o fim (Sky Fox, nov/2026)
+
+O caminho da vitória quase nunca aparece nas medições. Para testá-lo:
+- **Ache a condição** a partir do texto ("You Won!" no disco) e do código em volta: no Sky Fox, contadores de
+  tanques, aviões e naves-mãe a zero chamam a próxima onda; sem onda, a vitória.
+- **Zere os contadores** num estado da base: no lockstep com `-p ADDR=VAL` (os dois lados) e no emulador do
+  TK2000 com `run-regs -w T:ADDR:00` (no endereço do porte, depois da troca de páginas).
+- **Cuidado com código que o jogo copia para a RAM** (ali, um trecho por cenário em `$67AE`): num estado salvo
+  depois da cópia, a memória do Apple tem a versão do Apple, e o porte montado a partir dela também. Isso parece
+  um defeito de relocação, mas o jogo copia a versão relocada. O `sflockstep` agora põe ali o modelo do porte
+  quando o reconhece.
+- **Telas de fim de jogo** costumam ser um laço próprio: um ajuste de tela feito no laço da base (preto e
+  branco, teclas) não chega lá.
+
 ### 9.7 Sons: a Mockingboard no alto-falante (Sky Fox, nov/2026)
 
 - **Meça os dois originais**: com e sem a placa o jogo pode soar completamente diferente (o Sky Fox sem placa
