@@ -340,6 +340,36 @@ Esse código foi desmontado como dados e, por isso, não foi relocado:
   menu (o passo é irregular): grave o índice na memória antes do FIRE (`run-regs -w T:ENDEREÇO:VALOR`)
   e confira cada uma em lockstep até o voo.
 
+### 9.6d Telas comparadas quadro a quadro e figuras desenhadas com ORA (Sky Fox, nov/2026)
+
+**Comparar as telas dos dois emuladores sem casar o tempo.** A demonstração não depende de teclas, então cada
+tela do Apple tem de aparecer no TK2000; as cargas de disco fazem o tempo divergir (ali, 50,85 s constantes).
+- **Não leia a memória do AppleWin com ele rodando** (`awrun.py --mem`: 240 consultas HTTP): as páginas saem
+  misturadas de vários quadros e nada casa. Use estados salvos (`--snap T`, num ciclo exato).
+- **Capture na troca de página.** No instante da troca, a página nova está completa. `run-regs -F DE:ARQ` grava
+  cada uma; do lado do Apple, o py65 a partir de cada estado (`sfaflips.py`), que é idêntico ao AppleWin fora
+  das cargas.
+- **Compare pixels, não bytes**, e conte só os que ficam a mais de 2 pixels de uma borda de cor
+  (`sfpixflips.py`): o porte pinta franjas diferentes da regra de conversão, e isso não é defeito.
+- **Algo que existe só no instante da troca não se vê:** o jogo pode apagar uma forma 1 ms depois da troca, nos
+  dois computadores. Confira a ordem (desenho, troca, apagamento) antes de chamar de defeito.
+
+**Figuras feitas para o pontilhado do Apple.** A explosão do Sky Fox é desenhada com `ORA` e tem o miolo
+listrado (`55 2A`). No Apple, os pontos do chão verde completam o branco; no TK2000, com o chão trocado, sobram
+furos verdes. Procure figuras com `ORA`/`EOR` e listras no meio, e olhe o resultado sobre o céu e sobre o chão.
+Para pôr vermelho e branco (como o FIREBALL do River Raid), `ORA` não serve: o vermelho (ponto da direita + bit 7)
+somado ao chão vira branco, e o bit 7 tinge o resto do byte. O que funcionou:
+- **Uma rotina por byte:** 0 não mexe; um byte com o bit 7 substitui o fundo; um byte só branco faz `ORA` e
+  apaga o bit 7. Num byte vermelho que tocaria o contorno, o vermelho vira branco (senão o fundo fica preto).
+- **A coluna da figura em par**, para os pares de pontos do desenho caírem nos do TK2000; o apagamento tem de
+  usar a mesma coluna.
+- **Sem mudar a rotina genérica de figuras:** desvie a chamada (`jsr XB`) e, só para as figuras da explosão
+  (pelo endereço dos dados), troque o op automodificado por `jsr EXPL / nop`; depois devolva os bytes.
+- **Os dados novos**, com o mesmo tamanho em bytes, entram como "figura recolorida" e ficam fora da troca de
+  cores, que senão mexeria neles.
+- **Lugar livre:** a página da pilha abaixo do ponto mais fundo medido (ali, `$0185-$01D0`; a pilha não passou
+  de `$01EE`).
+
 ### 9.7 Sons: a Mockingboard no alto-falante (Sky Fox, nov/2026)
 
 - **Meça os dois originais**: com e sem a placa o jogo pode soar completamente diferente (o Sky Fox sem placa

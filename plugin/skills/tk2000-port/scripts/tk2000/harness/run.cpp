@@ -17,7 +17,13 @@
 #endif
 #include "Rom.h"
 #include "Ram.h"
+#ifdef SHOW_REGS
+#define private public
+#endif
 #include "Video.h"
+#ifdef SHOW_REGS
+#undef private
+#endif
 #include "Audio.h"
 #include "Keyboard.h"
 #include "Tape.h"
@@ -74,6 +80,9 @@ std::vector<int> g_qok;
 #endif
 static std::vector<std::pair<int, int>> g_mems;		// -m: também mostradas quando para (-b, -Q, -S)
 static void dumpm();
+#ifdef SHOW_REGS
+FILE* g_flipf = nullptr; double g_flip_from = 0;
+#endif
 static void run(double secs) {
 	const uint64_t chunk = (uint64_t)(CPU_CLOCK * MS_TO_RUN / 1000.0);
 	const uint64_t end = cpu.getCumulativeCycles() + (uint64_t)(secs * CPU_CLOCK);
@@ -124,6 +133,17 @@ static void run(double secs) {
 					}
 				}
 				hist[hp++ & 63] = pc;
+				// -F DE:ARQ: a cada troca da página mostrada (a página nova está completa), grava no ARQ
+				// o ciclo (8 bytes), a página (1 byte) e os 8K dela; a partir de DE segundos
+				extern FILE* g_flipf; extern double g_flip_from; static int flast = -1;
+				if (g_flipf && (int)video.mSecondPage != flast) {
+					flast = video.mSecondPage;
+					if (cpu.getCumulativeCycles() >= g_flip_from * CPU_CLOCK) {
+						uint64_t c = cpu.getCumulativeCycles(); byte pg = flast ? 2 : 1;
+						fwrite(&c, 8, 1, g_flipf); fwrite(&pg, 1, 1, g_flipf);
+						fwrite(ram + (flast ? 0xA000 : 0x2000), 1, 0x2000, g_flipf);
+					}
+				}
 			}
 #endif
 			cpu.executeOpcode();
@@ -220,6 +240,10 @@ int main(int argc, char** argv) {
 			i--;
 		} else if (opt == "-B") {
 			g_break_after = atof(val.c_str());
+		} else if (opt == "-F") {
+			auto c = val.find(':');
+			g_flip_from = atof(val.substr(0, c).c_str());
+			g_flipf = fopen(val.substr(c + 1).c_str(), "wb");
 #endif
 		} else if (opt == "-w") {
 			auto c = val.find(':');
@@ -257,8 +281,8 @@ int main(int argc, char** argv) {
 				shot(e.arg);
 				printf("t=%.1f captura %s\n", now, e.arg.c_str());
 #ifdef SHOW_REGS
-				printf("  PC %04X A %02X X %02X Y %02X S %02X P %02X\n", cpu.mRegPC.value, cpu.mRegA,
-				       cpu.mRegX, cpu.mRegY, cpu.mRegS, cpu.mRegFlags);
+				printf("  PC %04X A %02X X %02X Y %02X S %02X P %02X pag %d\n", cpu.mRegPC.value, cpu.mRegA,
+				       cpu.mRegX, cpu.mRegY, cpu.mRegS, cpu.mRegFlags, video.mSecondPage ? 2 : 1);
 #endif
 				dump(mems);
 			} else if (e.kind == 3) {			// ADDR:HEXBYTES escritos na RAM
