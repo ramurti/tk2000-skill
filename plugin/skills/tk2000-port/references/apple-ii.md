@@ -330,6 +330,15 @@ Esse código foi desmontado como dados e, por isso, não foi relocado:
   a cada volta.
 - Nem toda tecla "sem efeito" é defeito: veja a tabela de teclas do original. Por exemplo, Esc não
   existe em voo, e a velocidade é ignorada durante a decolagem automática.
+- **Um caminho por opção de menu (o teste dos 15 cenários):** cada cenário tem a sua rotina de
+  preparação, escolhida por um `jmp` indireto numa tabela indexada pelo número do cenário. Só a dos
+  treinos tinha rodado nas medições; as das invasões ficaram como dados e gravavam no endereço do
+  Apple. Uma dessas gravações (`0` num `$5xxx`) caía em código do porte e virava `BRK`, e o vetor
+  `$FFFE` levava a uma rotina qualquer: congelamento depois da decolagem, ou travamento na leitura do
+  disco. Sinais disso: o briefing mostra números errados (00 naves-mãe). Procure tabelas indexadas por
+  cada variável de menu e semeie todos os destinos. Para testar cada opção, não dependa dos toques no
+  menu (o passo é irregular): grave o índice na memória antes do FIRE (`run-regs -w T:ENDEREÇO:VALOR`)
+  e confira cada uma em lockstep até o voo.
 
 ### 9.7 Sons: a Mockingboard no alto-falante (Sky Fox, nov/2026)
 

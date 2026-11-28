@@ -84,6 +84,10 @@ for _nm, _v in {'t21': [0x7023, 0x7201, 0x7827, 0x7898, 0x70BF], 't19': [0x7010,
                 't22': [0xA22F, 0xA21E], 't25': [0xD16A, 0xD1C3, 0xD15F, 0xD295, 0xD74A]}.items():
     _at = {'t21': 0x7001}.get(_nm, PKGS[_nm][1])             # e os próprios jmp da tabela
     SEEDS[_nm] = sorted(set(SEEDS.get(_nm, [])) | set(_v) | {_at + 3 * k for k in range(len(_v))})
+# a preparação de cada cenário (t25 $D565: jmp pela tabela $DB49/$DB58, indexada pelo cenário): só a dos
+# treinos ($D568) rodou nas medições; as das invasões ficavam sem relocar e escreviam no rB0 do TK2000
+# ($587F <- 0 vira BRK; Small Invasion congelava logo depois da decolagem; teste dos 15 cenários, 28/11/2026)
+SEEDS['t25'] = sorted(set(SEEDS.get('t25', [])) | {0xD568, 0xD57D, 0xD580, 0xD5AE, 0xD5B4, 0xD60C, 0xD620, 0xD653})
 # o carregador de trilhas roda com o motor ligado (as medições não o marcam): as instruções vistas
 # numa carga no py65 (build/use/loader-pcs.pkl, a troca t22 -> t17 do voo A)
 import glob as _glob
