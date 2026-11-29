@@ -384,6 +384,25 @@ O caminho da vitória quase nunca aparece nas medições. Para testá-lo:
 - **Telas de fim de jogo** costumam ser um laço próprio: um ajuste de tela feito no laço da base (preto e
   branco, teclas) não chega lá.
 
+### 9.6f Um longplay, e código guardado em duas cópias (Sky Fox, nov/2026)
+
+- **Gravar um longplay acha defeitos.** Um roteiro de teclas de 3,5 min (dois jogos com um CTRL+R no meio) achou
+  um defeito que nenhum lockstep tinha visto. Nenhum teste curto jogava dois jogos seguidos, ouvindo o som.
+- **Monte o roteiro com retorno.** Use uma captura por segundo e os contadores do jogo (tanques, aviões, vidas)
+  despejados a cada segundo. Assim dá para saber se um tiro abateu, sem adivinhar pela imagem. O emulador é
+  determinístico: as mesmas teclas dão o mesmo jogo, mas uma mudança no código (ciclos) muda as horas dos
+  abates. Para acertar sem mirar: mísseis teleguiados (H + FIRE em sequência) e cenários de treino com o
+  inimigo logo à frente.
+- **Menus que leem o joystick só em certos quadros** pulam um ou dois itens com o mesmo toque. Ache um toque
+  que dê certo (ali, 0,8 s a cada 2 s) e confira pela captura.
+- **O som do emulador não tem exatamente 44.100 amostras por segundo emulado** (ali, ~3,5% a mais). Estique o
+  áudio (`asetrate=N/T,aresample=44100`) para o som não se atrasar ao longo do vídeo.
+- **Código com duas cópias.** Uma troca de instrução feita no código carregado (o gancho do som no buraco
+  `$45F8` da página 2) não chega à reserva de onde o jogo restaura esse código depois. No Sky Fox, os buracos da
+  página 2 são restaurados no Restart a partir de uma tabela do t32. Ao trocar código num buraco da tela, numa
+  área que o jogo redesenha ou num modelo copiado, procure os mesmos bytes no resto do disco
+  (`find(b'\x4c\xa5\x6b')`) e troque todas as cópias.
+
 ### 9.7 Sons: a Mockingboard no alto-falante (Sky Fox, nov/2026)
 
 - **Meça os dois originais**: com e sem a placa o jogo pode soar completamente diferente (o Sky Fox sem placa

@@ -5,6 +5,7 @@
 // run TAPE.ct2|DISK.dsk (boot com CALL 49408; tempos contados dali) [-t SECONDS] [-s TIME:FILE.ppm]... [-k TIME:DURATION:KEY]... [-m ADDR:LEN]...
 //     [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES]
 //   tempos em segundos emulados contados a partir do Play; KEY = left right up down space return ctrl ou uma letra;
+//   -V ARQ grava um quadro RGB cru (280x192) a cada passo de MS_TO_RUN ms (31,25 quadros/s), para o ffmpeg;
 //   -a grava a saída de áudio do emulador (as amostras do CAudio, como o tocador SDL as recebe)
 #include "pch.h"
 #include "Bus.h"
@@ -200,6 +201,7 @@ int main(int argc, char** argv) {
 		return 2;
 	}
 	double total = 30;
+	FILE* vidf = nullptr;
 	std::vector<SEvent> events;
 	std::vector<std::pair<int, int>>& mems = g_mems;
 	for (int i = 2; i + 1 < argc; i += 2) {
@@ -245,6 +247,8 @@ int main(int argc, char** argv) {
 			g_flip_from = atof(val.substr(0, c).c_str());
 			g_flipf = fopen(val.substr(c + 1).c_str(), "wb");
 #endif
+		} else if (opt == "-V") {
+			vidf = fopen(val.c_str(), "wb");
 		} else if (opt == "-w") {
 			auto c = val.find(':');
 			events.push_back({ atof(val.substr(0, c).c_str()), 3, val.substr(c + 1), 0 });
@@ -300,10 +304,16 @@ int main(int argc, char** argv) {
 		}
 		run(step);
 		now += step;
+		if (vidf) {
+			fwrite(video.getFrameBuffer(), 3, VIDEOWIDTH * VIDEOHEIGHT, vidf);
+		}
 		if (!tapeEnded && !tape.getPlayState()) {
 			tapeEnded = true;
 			printf("t=%.1f fita parou\n", now);
 		}
+	}
+	if (vidf) {
+		fclose(vidf);
 	}
 	printf("t=%.1f fim\n", now);
 	if (wavRec.from >= 0) {
