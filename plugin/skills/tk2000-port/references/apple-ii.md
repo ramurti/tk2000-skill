@@ -455,6 +455,20 @@ O caminho da vitória quase nunca aparece nas medições. Para testá-lo:
   no TK2000 e é o lugar natural do som novo; zeros no fim de um pacote também servem, conferindo que nada
   escreve ali; num pacote que muda de endereço no TK2000, monte no endereço do TK2000 (a troca de código entra
   depois da realocação) e divida o código entre dois lugares se não couber.
+- **Efeitos que o original espalha entre os quadros** (o Sky Fox sem placa: o tiro e a explosão são rajadas de
+  cliques, um por tique do motor de som) não se ouvem quando o porte junta cada rajada num estalo. Faça como no
+  riverraid-tk2000: uma rajada contínua e curta na hora do evento, com o jogo parado esse tempo (o tiro: ~25 ms;
+  a explosão: ~0,2 s). Picotar o som entre os tiques não serve: eles chegam em rajadas (0,1 ms a 20 ms).
+- **Um som do original pode servir a vários eventos.** Registre quem chama (`run-regs -L ADDR:ARQ` dá o endereço
+  de volta na pilha) e case com os contadores do jogo. No Sky Fox, o som A era a explosão de avião e de tanque
+  (por caminhos diferentes) e também um som periódico do voo, que ficou com o estalinho.
+- **Memória para código novo:** despeje a RAM inteira em várias fases (`run-regs -m 0000:65536`) e procure zeros
+  que ficam zeros em todas, dentro de pacotes carregados quando o código roda. Código que só existe numa fase (no
+  Sky Fox, o t29 só está em `$F000` no voo) precisa de uma porta sempre carregada que confira uma marca antes de
+  chamá-lo. E respeite o "som desligado" do jogo (ali, o CTRL+S troca um opcode).
+- **Conferir o som pelo tempo do WAV engana:** o emulador não dá exatamente as mesmas amostras por segundo o
+  tempo todo (escorregou 1,7 s em 100 s). Confira pelos cliques: registre o PC do `bit $C030` da rotina com `-L`
+  e conte cliques e duração por evento.
 
 ## 16. Lições do porte do Kung Fu Master (`kungfu-tk2000`, nov/2026)
 
