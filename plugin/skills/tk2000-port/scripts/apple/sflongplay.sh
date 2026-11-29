@@ -4,6 +4,10 @@
 #
 #     tools/sflongplay.sh [DISCO] [SAIDA.mp4]     (padrão: build/skyfox-tk.dsk, build/lp/skyfox-tk2000-longplay.mp4)
 #
+# Saem dois vídeos: SAIDA.mp4 (só a tela, 1120x768) e SAIDA-moldura.mp4 (1280x956: a tela no vidro do monitor da
+# foto do emulador, ../emulador-tk2000/res/tk2000-frame.png, com o teclado, como a janela do emulador a mostra:
+# vidro escuro, imagem com margem, a moldura por cima).
+#
 # Precisa do build/run-regs (o harness compilado com -DSHOW_REGS: comando em tools/harness/run.cpp) e do ffmpeg.
 # O emulador é determinístico: as mesmas teclas dão sempre o mesmo jogo. Se o disco mudar (outro tempo de
 # código), os abates podem mudar de hora: confira build/lp/video/cont.txt (tanques $B0FC, aviões do jogador
@@ -41,5 +45,17 @@ N=$(python3 -c "import wave; print(wave.open('$d/som.wav').getnframes())")
 ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 280x192 -r 31.25 -i "$d/video.rgb" -i "$d/som.wav" \
 	-vf "scale=1120:768:flags=neighbor,fps=30" -af "asetrate=$((N / T)),aresample=44100" \
 	-c:v libx264 -crf 16 -preset slow -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart "$OUT"
+# com a moldura: vidro (16,20,18) na área transparente da foto (511,121 586x453), a imagem em 546,152 515x389
+# somada à cor do vidro (o preto da imagem é o vidro), a foto por cima, tudo reduzido para 1280x956
+FRAME=../emulador-tk2000/res/tk2000-frame.png
+OUTM="${OUT%.mp4}-moldura.mp4"
+ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 280x192 -r 31.25 -i "$d/video.rgb" -i "$d/som.wav" \
+	-loop 1 -framerate 31.25 -i "$FRAME" -filter_complex "\
+color=c=black:s=1600x1195:r=31.25,drawbox=x=511:y=121:w=586:h=453:color=0x101412:t=fill[g];\
+[0:v]scale=515:389:flags=bilinear,lutrgb=r='min(val+16,255)':g='min(val+20,255)':b='min(val+18,255)'[p];\
+[g][p]overlay=546:152:shortest=1[a];[a][2:v]overlay=0:0:shortest=1,scale=1280:956:flags=lanczos,fps=30,format=yuv420p[v];\
+[1:a]asetrate=$((N / T)),aresample=44100[s]" -map "[v]" -map "[s]" \
+	-c:v libx264 -crf 18 -preset slow -c:a aac -b:a 160k -movflags +faststart "$OUTM"
 rm -f "$d/video.rgb"
 echo "$OUT"
+echo "$OUTM"
