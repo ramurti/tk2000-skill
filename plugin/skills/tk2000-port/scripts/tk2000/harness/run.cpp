@@ -83,6 +83,7 @@ static std::vector<std::pair<int, int>> g_mems;		// -m: também mostradas quando
 static void dumpm();
 #ifdef SHOW_REGS
 FILE* g_flipf = nullptr; double g_flip_from = 0;
+FILE* g_pclog = nullptr; std::vector<int> g_pcs;	// -L ADDR,ADDR,...:ARQ: ciclo, PC e o endereço de volta na pilha
 #endif
 static void run(double secs) {
 	const uint64_t chunk = (uint64_t)(CPU_CLOCK * MS_TO_RUN / 1000.0);
@@ -134,6 +135,12 @@ static void run(double secs) {
 					}
 				}
 				hist[hp++ & 63] = pc;
+				extern FILE* g_pclog; extern std::vector<int> g_pcs;
+				if (g_pclog && std::find(g_pcs.begin(), g_pcs.end(), (int)pc) != g_pcs.end()) {
+					const int sp = cpu.mRegS;
+					const int ret = (ram[0x100 + ((sp + 1) & 0xFF)] | ram[0x100 + ((sp + 2) & 0xFF)] << 8) + 1;
+					fprintf(g_pclog, "%llu %04X %04X\n", (unsigned long long)cpu.getCumulativeCycles(), pc, ret & 0xFFFF);
+				}
 				// -F DE:ARQ: a cada troca da página mostrada (a página nova está completa), grava no ARQ
 				// o ciclo (8 bytes), a página (1 byte) e os 8K dela; a partir de DE segundos
 				extern FILE* g_flipf; extern double g_flip_from; static int flast = -1;
@@ -242,6 +249,12 @@ int main(int argc, char** argv) {
 			i--;
 		} else if (opt == "-B") {
 			g_break_after = atof(val.c_str());
+		} else if (opt == "-L") {
+			auto c = val.find(':');
+			std::string l = val.substr(0, c);
+			for (size_t p = 0; p < l.size(); p = l.find(',', p) == std::string::npos ? l.size() : l.find(',', p) + 1)
+				g_pcs.push_back((int)strtol(l.substr(p).c_str(), nullptr, 16));
+			g_pclog = fopen(val.substr(c + 1).c_str(), "w");
 		} else if (opt == "-F") {
 			auto c = val.find(':');
 			g_flip_from = atof(val.substr(0, c).c_str());
@@ -315,6 +328,9 @@ int main(int argc, char** argv) {
 	if (vidf) {
 		fclose(vidf);
 	}
+#ifdef SHOW_REGS
+	if (g_pclog) fclose(g_pclog);
+#endif
 	printf("t=%.1f fim\n", now);
 	if (wavRec.from >= 0) {
 		wavRec.write(audio.getSampleRate());

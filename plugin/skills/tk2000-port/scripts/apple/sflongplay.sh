@@ -16,12 +16,13 @@
 #   0-24 s     a abertura (o título a partir de ~3 s; a música começa em ~14 s); RETURN aos 24 s
 #   27, 29     duas setas para a direita no menu: Plane Training 1; FIRE aos 33 s
 #   36-46      o briefing (preto e branco), depois o mapa tático (colorido); FIRE aos 49 s: o tubo
-#   53         FIRE: a decolagem; 65-73: H (míssil de calor) e FIRE; o avião inimigo cai aos ~70 s
+#   53         FIRE: a decolagem; 65-73: H (míssil de calor) e FIRE; o avião inimigo cai aos ~70 s (o "piu" de cada
+#              tiro e a explosão: src/tktiro.s)
 #   75-80      de volta à base, o mapa; CTRL+R aos 80 s: a abertura de novo; RETURN aos 85 s
 #   89         FIRE no menu (Tank Training 1); 92-101 o briefing; 102-105 o mapa
 #   105-109    FIRE, seta para cima (lançamento baixo), FIRE: a decolagem
-#   121-177    H e FIRE a cada 3 s: 6 tanques destruídos; um tanque acerta o avião (~189 s, tela vermelha)
-#   191-210    na base: o mapa, S (placar) e R (relatório) em preto e branco, T (o mapa colorido)
+#   121-177    H e FIRE a cada 3 s: 6 tanques destruídos (136-175 s); um tanque acerta o avião (~185 s, tela vermelha)
+#   186-210    na base: o mapa, S (placar) e R (relatório) em preto e branco, T (o mapa colorido)
 set -e
 cd "$(dirname "$0")/.."
 DSK=${1:-build/skyfox-tk.dsk}
