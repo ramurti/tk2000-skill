@@ -36,14 +36,15 @@ while t:
             continue
         name = bytes(b & 0x7F for b in x[3:33]).decode().rstrip()
         typ = TYPES.get(x[2] & 0x7F, '?')
+        safe = ''.join(ch if ch.isalnum() or ch in '-_.' else '_' for ch in name)
         data = file_data(x[0], x[1])
         if typ == 'B':
             addr, n = data[0] | data[1] << 8, data[2] | data[3] << 8
             body = data[4:4 + n]
             print('%-4s B  $%04X-$%04X  %5d bytes  (%d sectors)' % (name, addr, addr + n - 1, n, x[33]))
-            open(os.path.join(out, '%s_%04X.bin' % (name, addr)), 'wb').write(body)
+            open(os.path.join(out, '%s_%04X.bin' % (safe, addr)), 'wb').write(body)
         else:
             n = data[0] | data[1] << 8
             print('%-4s %s  %d bytes' % (name, typ, n))
-            open(os.path.join(out, name + '.' + typ), 'wb').write(data[2:2 + n] if typ == 'A' else data)
+            open(os.path.join(out, safe + '.' + typ), 'wb').write(data[2:2 + n] if typ == 'A' else data)
     t, s = c[1], c[2]
