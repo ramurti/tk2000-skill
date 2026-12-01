@@ -63,6 +63,15 @@ Técnica usada pelas fitas comerciais, implementada no `mkct2.py`:
 - **A ROM escreve a sua linha de status da fita** ("RIVER 0C 08 WAIT: OK") nas linhas 184-191 da
   página 1 durante o `LOADT`: mantenha o conteúdo da tela de carga acima da linha 184 e limpe
   essas linhas quando o programa começar.
+  - **Código ou dados carregados em `$2000-$3FFF` estragam do mesmo jeito** (VisiCalc, dez/2026:
+    o programa ocupa `$0800-$6FFF`): a linha de status escreve 8 × 40 bytes em `$23D0`, `$27D0`,
+    ..., `$3FD0` (colunas 0-39 da linha de texto 23) enquanto o resto da fita carrega. Sintoma:
+    o programa roda, mas trava ou faz besteira só num caminho que passa por ali. Guarde uma cópia
+    desses 320 bytes noutro lugar da imagem e restaure-os antes da partida (o VisiCalc:
+    `tools/row23.py` copia os bytes depois do `ld65`, o código de partida os põe de volta).
+  - **Nada pode ser carregado em `$0460-$047F`**: a ROM guarda ali o estado da carga (nome,
+    cabeçalho, índice do bloco; §6.4b). Um arquivo que comece em `$0400` falha com `WAIT ERR`.
+    Comece em `$0800` (ou depois de `$047F`) e ponha o código de partida noutro lugar.
 - **Limite de tamanho do carregador:** o carregador de página zero (`$50-$70`) só comporta três
   `JSR $EDAE` (três arquivos depois do arquivo de página zero). Para acrescentar uma tela sem
   outro arquivo, deixe-a contígua a outro arquivo: o River Raid guarda a tela de créditos

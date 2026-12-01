@@ -43,6 +43,15 @@ camada** (como a §8.3 para o 2600).
   Applesoft do Apple precisa ser trocada.
 - Jogos de 64K podem usar a RAM sob a ROM (`$C05A/$C05B` aqui, não o `$C080-$C08F` da language
   card do Apple).
+  - As escritas em `$C100-$FFFF` vão sempre para a RAM, com a ROM ligada ou não (o `$C05B` só
+    muda as leituras). Um programa que não chama mais a ROM pode deixar a RAM ligada o tempo todo:
+    as trocas de banco do original viram nada (VisiCalc: `BIT $C08A`/`LDA $C083,X` -> `$C05B`).
+  - **Programas (não jogos) que usam a language card para dados** (VisiCalc, dez/2026): a rotina
+    que leva endereços lógicos para o banco certo (`L47B4` no VisiCalc) vira um deslocamento de
+    páginas para a RAM sob a ROM, mas procure o código que usa a mesma memória **sem** essa rotina
+    (o índice das células do VisiCalc é escrito direto, e no Apple tinha limite em `$C000`).
+    Ache-o com o `-W` do harness: as escritas na página 2 da hi-res (`$A000`) fora da rotina de
+    desenho mostram quem escreve onde não devia.
 - Disco: o TK2000 tem uma interface compatível com a Disk II (§6.5), mas o DOS/RWTS e o
   carregador do jogo têm de ser código do TK2000; fita também funciona (§6.2).
 

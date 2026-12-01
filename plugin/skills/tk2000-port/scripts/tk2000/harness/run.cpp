@@ -84,6 +84,24 @@ static void dumpm();
 #ifdef SHOW_REGS
 FILE* g_flipf = nullptr; double g_flip_from = 0;
 FILE* g_pclog = nullptr; std::vector<int> g_pcs;	// -L ADDR,ADDR,...:ARQ: ciclo, PC e o endereço de volta na pilha
+double g_hfrom = -1, g_hto = -1; std::string g_hfile; static uint32_t g_hist[65536];	// -H DE:ATE:ARQ
+// -W LO-HI:PCLO-PCHI:ARQ: registra (ciclo, PC, endereço, valor) de cada escrita em LO-HI feita com o PC fora
+// de PCLO-PCHI (um segundo dispositivo nesses endereços: a RAM continua recebendo a escrita)
+class CWatch : public CDevice {
+public:
+	int pclo = 0, pchi = -1; FILE* f = nullptr; int n = 0;
+	byte read(const word, const uint64_t) override { return 0; }
+	void write(const word addr, const byte data, const uint64_t cycles) override {
+		const int pc = cpu.mRegPC.value;
+		if ((pc < pclo || pc > pchi) && f && n < 2000) {
+			fprintf(f, "%llu %04X %04X %02X\n", (unsigned long long)cycles, pc, addr, data);
+			n++;
+		}
+	}
+	void reset() override {}
+	void update(const uint64_t) override {}
+};
+CWatch g_watch;
 #endif
 static void run(double secs) {
 	const uint64_t chunk = (uint64_t)(CPU_CLOCK * MS_TO_RUN / 1000.0);
@@ -135,6 +153,11 @@ static void run(double secs) {
 					}
 				}
 				hist[hp++ & 63] = pc;
+				extern double g_hfrom, g_hto;	// -H DE:ATE:ARQ: quantas vezes cada PC rodou entre DE e ATE
+				if (g_hfrom >= 0) {
+					const double tt = cpu.getCumulativeCycles() / (double)CPU_CLOCK;
+					if (tt >= g_hfrom && tt < g_hto) g_hist[pc]++;
+				}
 				extern FILE* g_pclog; extern std::vector<int> g_pcs;
 				if (g_pclog && std::find(g_pcs.begin(), g_pcs.end(), (int)pc) != g_pcs.end()) {
 					const int sp = cpu.mRegS;
@@ -199,12 +222,12 @@ static void dump(const std::vector<std::pair<int, int>>& mems) {
 
 static void dumpm() { dump(g_mems); }
 
-struct SEvent { double t; int kind; std::string arg; SDL_Keycode code; };	// kind: 0 captura, 1 tecla apertada, 2 tecla solta, 3 poke
+struct SEvent { double t; int kind; std::string arg; SDL_Keycode code; };	// kind: 0 captura, 1 tecla apertada, 2 tecla solta, 3 poke, 4 texto digitado
 
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "uso: run TAPE.ct2 [-t SECONDS] [-s TIME:FILE.ppm] [-k TIME:DURATION:KEY] [-m ADDR:LEN]"
-			" [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES]\n");
+			" [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES] [-T TIME:TEXT]\n");
 		return 2;
 	}
 	double total = 30;
@@ -255,6 +278,18 @@ int main(int argc, char** argv) {
 			for (size_t p = 0; p < l.size(); p = l.find(',', p) == std::string::npos ? l.size() : l.find(',', p) + 1)
 				g_pcs.push_back((int)strtol(l.substr(p).c_str(), nullptr, 16));
 			g_pclog = fopen(val.substr(c + 1).c_str(), "w");
+		} else if (opt == "-H") {
+			auto c1 = val.find(':'), c2 = val.find(':', c1 + 1);
+			g_hfrom = atof(val.substr(0, c1).c_str());
+			g_hto = atof(val.substr(c1 + 1, c2 - c1 - 1).c_str());
+			g_hfile = val.substr(c2 + 1);
+		} else if (opt == "-W") {
+			int lo, hi, plo, phi; char fn[512];
+			if (sscanf(val.c_str(), "%x-%x:%x-%x:%511s", &lo, &hi, &plo, &phi, fn) == 5) {
+				g_watch.pclo = plo; g_watch.pchi = phi; g_watch.f = fopen(fn, "w");
+				bus.addDevice((EDevices)100, &g_watch);
+				bus.registerAddr((EDevices)100, (word)lo, (word)hi);
+			}
 		} else if (opt == "-F") {
 			auto c = val.find(':');
 			g_flip_from = atof(val.substr(0, c).c_str());
@@ -262,6 +297,14 @@ int main(int argc, char** argv) {
 #endif
 		} else if (opt == "-V") {
 			vidf = fopen(val.c_str(), "wb");
+		} else if (opt == "-T") {		// TIME:TEXT digitado como no menu "Type" (\n = RETURN)
+			auto c = val.find(':');
+			std::string t;
+			for (size_t k = c + 1; k < val.size(); k++) {
+				if (val[k] == '\\' && k + 1 < val.size() && val[k + 1] == 'n') { t += '\n'; k++; }
+				else t += val[k];
+			}
+			events.push_back({ atof(val.substr(0, c).c_str()), 4, t, 0 });
 		} else if (opt == "-w") {
 			auto c = val.find(':');
 			events.push_back({ atof(val.substr(0, c).c_str()), 3, val.substr(c + 1), 0 });
@@ -302,6 +345,8 @@ int main(int argc, char** argv) {
 				       cpu.mRegX, cpu.mRegY, cpu.mRegS, cpu.mRegFlags, video.mSecondPage ? 2 : 1);
 #endif
 				dump(mems);
+			} else if (e.kind == 4) {
+				kb.typeText(e.arg);
 			} else if (e.kind == 3) {			// ADDR:HEXBYTES escritos na RAM
 				auto c = e.arg.find(':');
 				int a = (int)strtol(e.arg.substr(0, c).c_str(), nullptr, 16);
@@ -332,6 +377,14 @@ int main(int argc, char** argv) {
 	if (g_pclog) fclose(g_pclog);
 #endif
 	printf("t=%.1f fim\n", now);
+#ifdef SHOW_REGS
+	if (g_watch.f) fclose(g_watch.f);
+	if (g_hfrom >= 0) {		// PC e contagem, só os que rodaram
+		FILE* hf = fopen(g_hfile.c_str(), "w");
+		for (int a = 0; a < 65536; a++) if (g_hist[a]) fprintf(hf, "%04X %u\n", a, g_hist[a]);
+		fclose(hf);
+	}
+#endif
 	if (wavRec.from >= 0) {
 		wavRec.write(audio.getSampleRate());
 		printf("áudio: %zu amostras -> %s\n", wavRec.samples.size(), wavRec.file.c_str());
