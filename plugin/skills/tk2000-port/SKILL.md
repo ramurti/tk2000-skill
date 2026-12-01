@@ -5,9 +5,9 @@ description: Portar um jogo ou programa para o Microdigital TK2000 (TK2000 II Co
 
 # Portar para o TK2000
 
-Conhecimento e ferramentas de seis portes concluídos: River Raid, Tennis, Pole Position e Enduro
-(Atari 2600), Kung Fu Master (disco de Apple II) e Queen's Gambit (um motor de xadrez em
-JavaScript). Tudo em `references/` foi medido, lido no fonte do emulador ou aprendido com um erro;
+Conhecimento e ferramentas de sete portes concluídos: River Raid, Tennis, Pole Position e Enduro
+(Atari 2600), Kung Fu Master e Sky Fox (discos de Apple II) e Queen's Gambit (um motor de xadrez
+em JavaScript). Tudo em `references/` foi medido, lido no fonte do emulador ou aprendido com um erro;
 o que não foi verificado no hardware real está indicado como tal.
 
 ## 1. Identifique a origem e leia os arquivos certos
@@ -17,7 +17,7 @@ Leia sempre `references/maquina.md` (o próprio TK2000) primeiro. Depois:
 | O que você tem | Leia | Abordagem que funcionou |
 |---|---|---|
 | **ROM de Atari 2600** (`.a26`/`.bin`), sem fonte | `atari-2600.md` (§8.1 sem fonte, §8.3, §15) | Desmonte até remontar idêntico, rode a lógica do original sem mudanças, substitua o kernel de vídeo (Tennis; o Enduro rodou a ROM de 4K no próprio endereço `$F000`, sob a ROM do TK2000, §17) |
-| **Disco de Apple II** (`.dsk`) | `apple-ii.md` (inteiro) | Extraia os arquivos, dê boot num Apple II em py65, desmonte, realoque a página 2 ($4000 -> $A000), confira em lockstep (execução lado a lado, passo a passo), substitua o hardware por uma camada pequena (Kung Fu Master) |
+| **Disco de Apple II** (`.dsk`) | `apple-ii.md` (inteiro) | Extraia os arquivos, dê boot num Apple II em py65, desmonte, realoque a página 2 ($4000 -> $A000), confira em lockstep (execução lado a lado, passo a passo), substitua o hardware por uma camada pequena (Kung Fu Master). Jogo grande, com cargas durante o jogo: o AppleWin como referência e lockstep a partir de estados salvos dele, cobertura medida por fase, teste final de todas as teclas, longplay (Sky Fox, §9.3-9.7) |
 | **Fonte 6502 ou disassembly comentado** | `a-partir-do-fonte.md`, depois o arquivo da máquina | Primeiro reproduza o binário distribuído byte a byte (o fonte de 1985 do Pole Position, o disassembly do River Raid) |
 | **Outra linguagem** (JS, C, BASIC...) | `a-partir-do-fonte.md` §14 | Traduza comando por comando, mantenha o original como referência, confira lance a lance |
 
@@ -56,7 +56,8 @@ Faça isto antes de propor qualquer coisa; depois apresente o plano e pare:
    `src/`, `tools/`, `build/`, um README, git; ofereça um repositório privado no GitHub (§4).
 2. **Estude o original, conforme o tipo**:
    - **Disco de Apple II**: liste e extraia os arquivos (`dos33.py`), descubra como o jogo dá
-     boot e carrega, dê boot nele no Apple II do py65 (`a2boot.py`) e tire capturas de tela; meça
+     boot e carrega, dê boot nele no Apple II do py65 (`a2boot.py`) e no AppleWin (`awrun.py`,
+     `apple-ii.md` §9.3: quando os dois discordam, o AppleWin é que está certo) e tire capturas de tela; meça
      o que ele usa (as duas páginas de alta resolução? memória acima de $C000? o language card?) e
      diga se cabe no TK2000 (`apple-ii.md` §16; um jogo que precise de mais de ~48 KB de código e
      dados pode não caber).

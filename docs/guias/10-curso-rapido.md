@@ -65,7 +65,7 @@ Depois rode `claude` uma vez no Terminal e entre com a sua conta do Claude.
 ## Passo 3. Instale a skill do TK2000 (uma vez só)
 
 A skill é o que transforma o Claude num portador de jogos para o TK2000: os detalhes da máquina,
-as formas de portar um jogo e as ferramentas de seis portes terminados.
+as formas de portar um jogo e as ferramentas de sete portes terminados.
 
 Ela está no repositório público `ramurti/tk2000-skill` no GitHub:
 

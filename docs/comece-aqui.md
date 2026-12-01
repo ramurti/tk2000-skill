@@ -1,8 +1,8 @@
 # Kit de porte para o TK2000
 
 Uma skill do Claude Code (`plugin/`) e guias (`docs/guias/`) para portar jogos para o
-Microdigital TK2000, a partir de seis portes concluídos: River Raid, Tennis, Pole Position e Enduro (Atari
-2600), Kung Fu Master (Apple II) e um programa de xadrez.
+Microdigital TK2000, a partir de sete portes concluídos: River Raid, Tennis, Pole Position e Enduro (Atari
+2600), Kung Fu Master e Sky Fox (Apple II) e um programa de xadrez.
 
 **Comece por [`docs/guias/10-curso-rapido.md`](guias/10-curso-rapido.md)**: instalação do
 Claude Code e das ferramentas, instalação desta skill e um primeiro porte passo a passo.

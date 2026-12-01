@@ -18,7 +18,7 @@ Ao final deste guia você terá tudo instalado e o primeiro projeto aberto. Depo
   fazer qualquer coisa ele pede sua permissão.
 - **Uma skill** é um pacote de conhecimento que ensina o Claude a fazer uma tarefa específica. A
   skill deste repositório, `tk2000-port`, ensina como funciona o TK2000 e como portar jogos para
-  ele, com as ferramentas usadas em seis portes já terminados.
+  ele, com as ferramentas usadas em sete portes já terminados.
 - **VS Code** (Visual Studio Code) é um editor de programas gratuito da Microsoft. O Claude Code
   funciona dentro dele, numa janela de conversa ao lado dos arquivos.
 

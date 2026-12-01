@@ -1,6 +1,6 @@
 # 9. A skill do Claude Code: portando com um agente de IA
 
-Tudo o que está nestes guias, mais as ferramentas dos seis portes, está empacotado como um plugin
+Tudo o que está nestes guias, mais as ferramentas dos sete portes, está empacotado como um plugin
 do Claude Code com uma skill, `tk2000-port`. Com ela instalada, o Claude Code conhece o TK2000
 (memória, vídeo, teclado, som, fitas, discos) e as três formas de começar um porte (uma ROM de
 Atari 2600, um disco de Apple II, um código-fonte), e tem as ferramentas para copiar para um

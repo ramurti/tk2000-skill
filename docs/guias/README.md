@@ -7,6 +7,9 @@ parecido com o Apple II, de 1984), escritos a partir de portes concluídos, entr
   cartucho, com renderizador, sprites, ritmo de quadros e som próprios.
 - **Kung Fu Master** (Data East, Apple II): roda a partir do código do disco original, realocado,
   com o hardware do Apple trocado por uma pequena camada (guia 8).
+- **Sky Fox** (Electronic Arts, Apple II): um simulador de voo de 64K que carrega partes do disco
+  durante o jogo; conferido contra o AppleWin, com sons novos no lugar dos da Mockingboard
+  (guia 8.4).
 - **Queen's Gambit**: um programa de xadrez cujo motor era um programa JavaScript de 1 KB,
   traduzido para 6502 e depois deixado mais rápido e mais forte.
 

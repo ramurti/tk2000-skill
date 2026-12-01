@@ -53,5 +53,26 @@ partir de um arquivo MIDI, as escadas no fim de cada andar, uma tecla de "nunca 
 explorar todos os andares, a letra do fliperama antes de cada partida no lugar de uma calibração
 de joystick de que o TK2000 não precisa, e um disco que dá boot em 2 segundos.
 
+## 8.4 Um jogo maior: Sky Fox
+
+O Sky Fox (Ray Tobey / Electronic Arts, 1984) é um simulador de voo de 64K que **carrega partes
+do disco durante o jogo** e toca sons numa placa Mockingboard. Os mesmos passos acima
+funcionaram, com estes acréscimos (detalhes e números em `references/apple-ii.md` §9.3-9.7):
+
+- **O AppleWin como juiz.** O Apple II em Python errou (travava 16 s depois da decolagem, por
+  causa da temporização do disco); o AppleWin voou normalmente. Quando os dois discordam, o
+  AppleWin está certo. A skill traz um patch e o `awrun.py` para comandá-lo sem janela: teclas,
+  joystick, capturas, despejos de memória e o som do alto-falante.
+- **Lockstep a partir de estados salvos do AppleWin**, logo depois da última carga do disco, e
+  não de um boot no Python: daí em diante os dois ficam idênticos ciclo a ciclo.
+- **O que nenhuma medição executou não foi relocado.** Código raro (um cenário, uma tecla, a
+  tela de vitória) fica parecendo dado. Meça a cobertura por fase, rode os 15 cenários, aperte
+  todas as teclas, vença a missão e grave um longplay: cada um desses testes achou um defeito que
+  o lockstep não tinha visto.
+- **Cores e letras.** O verde e o azul do Apple trocam de lugar no TK2000; trocar os bytes de
+  preenchimento resolve. As letras ficam melhores em preto e branco (uma tecla alterna os modos).
+- **Sons novos.** A Mockingboard não existe no TK2000: o tiro e a explosão viraram rajadas
+  curtas no alto-falante, escolhidas pelo dono do projeto entre prévias em WAV.
+
 Para começar o seu próprio porte de Apple II com o Claude Code, veja a primeira mensagem pronta em
 [11. Começando um porte](11-primeiras-mensagens.md#112-um-disco-de-apple-ii-dsk).
