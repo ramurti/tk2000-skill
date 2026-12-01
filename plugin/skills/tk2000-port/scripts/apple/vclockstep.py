@@ -41,10 +41,17 @@ REF = os.path.join(ROOT, 'build/vcsrc/visicalc.bin')
 COLD = 0x5A37
 IDLE = 0x0FCE
 KEYQ_IN, KEYQ_OUT = 0x68EF, 0x68F0
-TOP = 0xC5F8
+def _top():
+    """o topo lógico da planilha no porte (o TkMemTop: $F8 abaixo do fim da RAM, menos SHEETDELTA)"""
+    m = re.search(r'^al ([0-9A-F]+) \.SheetStart$', open(LBL).read(), re.M)
+    return ((0xFF - ((int(m.group(1), 16) - 0xA000) >> 8)) << 8) | 0xF8
+
+
+TOP = _top()
 
 # o que o porte trocou: os PCs aqui dentro não entram na sequência comparada
-SKIP = [(0x08B9, 0x08D5), (0x09A7, 0x09C9), (0x0E0C, 0x0E33), (0x47B4, 0x47C7), (0x5AF0, 0x5B42)]
+SKIP = [(0x08B9, 0x08D5), (0x09A7, 0x09C9), (0x0E0C, 0x0E33), (0x1036, 0x1043), (0x47B4, 0x47C7),
+        (0x5AF0, 0x5B42)]
 # (0x08B9-0x08D5: as trocas de banco, que o L47B4 do Apple chama e o do porte não)
 
 
@@ -164,6 +171,10 @@ def tk_key(ch):
     return (r, c, True, False)
 
 
+# as setas no porte: (vertical?, para trás?)
+ARROWS = {'\x08': (False, True), '\x15': (False, False), '\x0b': (True, True), '\x0a': (True, False)}
+
+
 def apple_code(ch):
     if len(ch) == 2 and ch[0] == '^':
         return (ord(ch[1]) & 0x1F) | 0x80
@@ -178,7 +189,8 @@ def parse_keys(s):
             out.append('^' + s[i + 2].upper())
             i += 3
         elif c == '\\' and i + 1 < len(s):
-            out.append({'n': '\r', 'e': '\x1b', 'l': '\x08', 'r': '\x15', '\\': '\\'}[s[i + 1]])
+            out.append({'n': '\r', 'e': '\x1b', 'l': '\x08', 'r': '\x15', 'u': '\x0b', 'd': '\x0a',
+                        '\\': '\\'}[s[i + 1]])
             i += 2
         else:
             out.append(c.upper())
@@ -274,10 +286,17 @@ def compare(ap, tk, delta, sym, ma, mt):
     img = open(IMG, 'rb').read()
     ref = open(REF, 'rb').read()
     ignore = {0x65C1, 0x65B5}                         # o temporário do L09A7 do Apple, o banco do language card
+    # a entrada de teclas (fila, a última tecla e as marcas dela, o temporário do L63B9): com as setas do
+    # porte, o Apple recebe duas teclas (espaço e ←/→) para uma, e esses bytes deixam de bater
+    ignore |= set(range(0x68C9, 0x68F1)) | {0x769B}
     for a in list(range(0x0200, 0x0400)) + list(range(0x0800, 0x76A8)):
         if 0x0800 <= a < 0x7000 and img[a - 0x800] != ref[a - 0x800]:
             continue
         if a in ignore or a in (0x2B8B, 0x2B8C):
+            continue
+        if a in (0x6F29, 0x68FE):                     # marcas: só o bit 7 conta (BIT, ROR, LSR)
+            if (ap.ram[a] ^ tk.ram[a]) & 0x80:
+                out.append('$%04X: Apple %02X, TK %02X' % (a, ap.ram[a], tk.ram[a]))
             continue
         if not (same(ap.ram[a], tk.ram[a]) if a >= 0x7000 else ap.ram[a] == tk.ram[a]):
             out.append('$%04X: Apple %02X, TK %02X' % (a, ap.ram[a], tk.ram[a]))
@@ -329,9 +348,9 @@ def main():
     T = Side('TK', tk, mt)
     total_diff = 0
 
-    def check(label):
+    def check(label, pcs=True):
         nonlocal total_diff
-        d = pcdiff(A.pcs, T.pcs)
+        d = pcdiff(A.pcs, T.pcs) if pcs else None
         if d is not None:
             print('%s: PCs diferentes na posição %d de %d/%d' % (label, d, len(A.pcs), len(T.pcs)))
             print('   Apple', ' '.join('%04X' % x for x in A.pcs[max(0, d - 8):d + 8]))
@@ -380,15 +399,23 @@ def main():
         if not T.run_to_idle(pend_tk):
             sys.exit('TK: a tecla %r não foi processada' % ch)
         when = got.get('n', 0)
-
-        def pend_ap(n, ch=ch, when=when):
-            if n == when:
-                ap.key = apple_code(ch)
-            return n >= when and not (ap.key & 0x80)
-        if not A.run_to_idle(pend_ap):
-            sys.exit('Apple: a tecla %r não foi processada' % ch)
+        # as setas do porte (TkArrow): no Apple, o espaço antes (se a direção tem de mudar) e ← ou →;
+        # aí só a memória e a tela são comparadas (os caminhos são outros)
+        seq = [ch]
+        if ch in ARROWS:
+            want_v, back = ARROWS[ch]
+            seq = ([' '] if bool(ap.ram[0x93] & 0x80) != want_v else []) + ['\x08' if back else '\x15']
+            if len(seq) == 2 and ap.ram[0x6E2D]:      # no meio de uma entrada o espaço é um caractere:
+                seq = ['\r'] + seq                   # termina a entrada antes (o que o porte faz)
+        for j, c in enumerate(seq):
+            def pend_ap(n, ch=c, when=(when if j == 0 else 0)):
+                if n == when:
+                    ap.key = apple_code(ch)
+                return n >= when and not (ap.key & 0x80)
+            if not A.run_to_idle(pend_ap):
+                sys.exit('Apple: a tecla %r não foi processada' % c)
         label = 'tecla %d %r' % (i + 1, ch)
-        ok = check(label) and ok
+        ok = check(label, pcs=ch not in ARROWS) and ok
         npcs += len(A.pcs)
         cover.update(A.pcs)
         if i + 1 in args.s:

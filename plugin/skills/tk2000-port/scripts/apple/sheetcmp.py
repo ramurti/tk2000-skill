@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compara a planilha do VisiCalc num despejo do emulador sem janela (build/run ... -m 6E20:2
--m 766F:2 -m 76A8:10584 -m DA00:9728: as variáveis e as duas partes da planilha no TK2000) com a
+-m 766F:2 -m 76A8:10584 -m SheetStart:(até $FFFF): as variáveis e as duas partes da planilha no TK2000) com a
 planilha lógica do Apple gravada pelo lockstep (vclockstep.py -d ARQ). As células e o índice não
 dependem da largura da tela: o porte de 56 colunas no emulador e o Apple têm de ter os mesmos bytes
 no índice ($76A8 até o fim, $6E20), nas células ocupadas (blocos de 8 bytes com o bit 0 do primeiro
@@ -21,7 +21,7 @@ for line in open(sys.argv[1]).read().splitlines():
 raw = open(sys.argv[2], 'rb').read()
 idx_end, cells = raw[0] | raw[1] << 8, raw[2] | raw[3] << 8
 ap = raw[4:]
-DELTA = 0xDA00 - 0xA000
+DELTA = int(re.search(r'^al ([0-9A-F]+) \.SheetStart$', open('build/vctk.lbl').read(), re.M).group(1), 16) - 0xA000
 TOP = 0x76A8 + len(ap) - 8
 
 
