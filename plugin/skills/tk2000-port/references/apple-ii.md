@@ -181,6 +181,29 @@ unidades na versão TK2000). Aprendido:
 - Código que não rodou nas medições fica como dado e não é relocado: o lockstep o encontra quando
   roda; acrescente o endereço como ponto de entrada (`dispkg.SEEDS`).
 
+### 9.4b Lockstep de um programa (VisiCalc, dez/2026)
+
+Um programa (planilha, editor) não tem quadros: compare **a cada espera por tecla**, não a cada
+instrução (`scripts/apple/vclockstep.py`).
+- **Comece os dois da partida a frio**, com a memória do estado do AppleWin, em vez de traduzir um
+  estado parado: o porte recebe os bytes que ele mudou e a sua camada; todo o resto é igual.
+- **Iguale o que o hardware decide**: o VisiCalc mede a memória na partida, e o Apple de 64K e o
+  TK2000 dão topos diferentes (as células iriam para endereços diferentes desde a primeira). Troque o
+  teste de memória do Apple pelo topo do porte e as estruturas ficam iguais por endereço lógico.
+- **Compare a sequência de PCs só dentro do código do programa**, fora das rotinas que o porte trocou
+  (tela, teclado, bancos): o porte roda muito código a mais (desenho, matriz do teclado) e isso não
+  conta. Registradores depois de uma rotina trocada podem diferir (endereços de tela).
+- **Uma versão do porte com a largura do original** (40 colunas, por uma opção de montagem) deixa
+  comparar a tela caractere a caractere; a largura de verdade (56) se confere no emulador, comparando
+  as estruturas de dados (que não dependem da tela) com as do Apple (`sheetcmp.py`).
+- **Ponteiros traduzidos**: o byte alto de um ponteiro depois da rotina de bancos é diferente nos dois
+  (language card x RAM sob a ROM); conte como igual quando é a mesma página lógica.
+- **Prove que acha diferenças**: mude um byte só no porte (`-p`) e veja o lockstep parar; um teste
+  que nunca falha pode não estar comparando nada.
+- **Teclas no lockstep**: no porte, segure a tecla na matriz até ela entrar na fila; o Apple recebe o
+  código no latch na mesma chamada da leitura do teclado (conte as chamadas; cuidado com o erro de
+  um: a tecla entra na chamada em que foi apertada).
+
 ### 9.5 Do lockstep ao disco que roda no TK2000 (Sky Fox, nov/2026)
 
 - **Cobertura por fase**: código que só roda numa fase não medida fica como dado e não é relocado.
