@@ -13,7 +13,7 @@ Em cada ponto de espera por tecla (o laço $0FCE com a fila vazia) confere:
      L09A7, o teclado L0E0C, L47B4, o teste de memória, a ROM e a camada do TK2000);
   2. a memória: página zero (menos os ponteiros de tela e as variáveis da camada), pilha, $0200-$03FF,
      $0800-$6FFF (menos os bytes trocados), $7000-$76A7 e a planilha inteira por endereço lógico;
-  3. a tela: a página de texto do Apple ($0400, 40 x 24) contra o buffer TXT56 do porte (colunas 0-39;
+  3. a tela: a página de texto do Apple ($0400, 40 x 24) contra o buffer de texto do porte (as linhas por TXTLO/TXTHI;
      40-55 em branco).
 
     vclockstep.py [-k TECLAS] [-f ARQ] [-v] [-p ADDR=VAL]
@@ -339,12 +339,17 @@ def compare(ap, tk, delta, sym, ma, mt):
         if ap.logical(L) != t:
             out.append('planilha $%04X: Apple %02X, TK %02X' % (L, ap.logical(L), t))
     at = apple_text(ap)
-    txt = sym['TXT56']
     for r in range(24):
-        row = bytes(tk.ram[txt + r * 56:txt + r * 56 + 56])
-        if row[:40] != at[r] or any(c != 0xA0 for c in row[40:]):
+        row = tkrow(tk, sym, r)
+        if row != at[r]:
             out.append('tela linha %d:\n   Apple %s\n   TK    %s' % (r, show(at[r]), show(row)))
     return out
+
+
+def tkrow(tk, sym, r):
+    """a linha r da tela do porte (40 colunas): o endereço pela tabela TXTLO/TXTHI, que SetWidth monta"""
+    a = tk.ram[sym['TXTLO'] + r] | tk.ram[sym['TXTHI'] + r] << 8
+    return bytes(tk.ram[a:a + 40])
 
 
 def show(b):
@@ -389,7 +394,7 @@ def main():
     # sem tecla antes de cada uma), o que o VisiCalc desenha enquanto espera (o eco da linha de
     # edição) entra na comparação
     A.snapfn = lambda: apple_text(ap)
-    T.snapfn = lambda: [bytes(tk.ram[sym['TXT56'] + r * 56:sym['TXT56'] + r * 56 + 40]) for r in range(24)]
+    T.snapfn = lambda: [tkrow(tk, sym, r) for r in range(24)]
     total_diff = 0
 
     def check(label, pcs=True):
@@ -475,9 +480,8 @@ def main():
         cover.update(A.pcs)
         if i + 1 in args.s:
             print('-- tela depois da tecla %d %r' % (i + 1, ch))
-            tx = sym['TXT56']
             for r in range(24):
-                print('   ' + show(bytes(tk.ram[tx + r * 56:tx + r * 56 + 40])))
+                print('   ' + show(tkrow(tk, sym, r)))
         A.pcs = array('H'); T.pcs = array('H')
     if args.d:
         hdr = bytes([ap.ram[0x6E20], ap.ram[0x6E21], ap.ram[0x766F], ap.ram[0x7670]])   # fim do índice, começo das células
@@ -498,9 +502,8 @@ def main():
         open(args.c, 'w').write(''.join('%04X\n' % pc for pc in sorted(cover)))
     print('%d teclas, %d PCs do VisiCalc comparados, instruções: Apple %d, TK %d; %s' % (
         len(keys), npcs, A.n, T.n, 'IGUAIS' if not total_diff else '%d pontos com diferença' % total_diff))
-    tx = sym['TXT56']
     for r in range(24):
-        print('   ' + show(bytes(tk.ram[tx + r * 56:tx + r * 56 + 40])))
+        print('   ' + show(tkrow(tk, sym, r)))
 
 
 if __name__ == '__main__':

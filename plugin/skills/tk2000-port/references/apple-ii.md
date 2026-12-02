@@ -356,6 +356,34 @@ instrução (`scripts/apple/vclockstep.py`).
   "rastreado") ou destino de cargas. A base da página da pilha serviu: o jogo começa em `$01FF` e
   nenhuma medição passou de `$01EE`; o código vai no disco junto com a página da pilha.
 
+### 9.6b2 Telas de texto de várias larguras (VisiCalc, dez/2026)
+
+- **O TK2000 não tem modo texto**: a tela de texto do porte é desenhada na hi-res, então a largura e
+  as cores das letras são escolhas do porte (branco no preto é só uma fonte; preto no branco é a mesma
+  fonte invertida, sem custo). Mostre a mesma tela em cada largura ao dono do projeto antes: no
+  VisiCalc ele viu 40, 56 e 70 colunas e tirou a de 70 (fonte de 4 pontos, difícil de ler).
+- **Medidas (VisiCalc, tela inteira, 1,02 MHz):** 40 colunas com a fonte do Apple, um caractere por
+  byte: 0,19 s; 56 (5 pontos, 7 caracteres = 5 bytes, tabelas de deslocamento): 0,31 s; 70 (4
+  pontos, 7 = 4 bytes): 0,36 s. Rotinas desenroladas por grupo de 7 caracteres: ~1K cada.
+- **Uma fonte montada na troca**: guarde cada fonte compacta (as 64 letras do Apple, 8 linhas de 64
+  bytes) e monte, ao trocar a largura, a tabela de 8 × 256 indexada pelo código de tela (`$00-$7F`
+  invertidos). Uma tabela de 2K para todas as larguras; a montagem leva ~53 mil ciclos.
+- **As linhas do buffer com a largura da tela** (`TXTLO`/`TXTHI` na RAM, refeitas na troca): o
+  programa calcula o endereço da linha pela tabela, e ferramentas que leem a tela (o lockstep)
+  também devem ler por ela.
+- **Trocar a largura com o programa rodando** (VisiCalc): mudar as variáveis de largura dele, limpar
+  o buffer, refazer a janela pela rotina que o próprio programa usa (`L60EC`, como no `/W1`) e
+  chamar o redesenho completo (`L3968`, com as linhas de estado); depois entregar um ESC, que na
+  espera de comando redesenha a linha de mensagem.
+- **Uma tecla só na espera de comando, sem estragar o lockstep**: troque um `JSR` do laço de espera
+  de comando por um `JSR` da camada que marca "pronto" e salta para a rotina original (a sequência de
+  PCs do programa não muda); a leitura do teclado desmarca a cada outra tecla. A tecla nova vale só
+  com a marca; fora dela, vai ao programa como no original (o lockstep com a tecla numa entrada e
+  num menu confirma que nada muda).
+- **`$0600-$07FF` livre no VisiCalc**: a RWTS dele usa `$0478`, `$04F8` (indexados pelo slot) e
+  `$05F8`; a partida da ROM do TK2000 zera `$0400-$04FF`. Uma fonte de 512 bytes foi para `$0600`,
+  copiada pela partida do porte.
+
 ### 9.6c Teste final das teclas: o código que nenhuma medição executou (Sky Fox, nov/2026)
 
 O lockstep só prova os caminhos que percorre. Um teste no emulador do TK2000, tecla por tecla e
