@@ -323,6 +323,7 @@ def compare(ap, tk, delta, sym, ma, mt):
     # (e o X que o L137F guarda depois de um comando de disco: o mesmo resto, usado só num erro,
     # quando o comando o põe)
     ignore |= {0x7544, 0x753F}
+    ignore |= {0x03F2, 0x03F3, 0x03F4}                # o vetor do RESET: no porte, RStub em $0520 (src/tk.s)
     for a in list(range(0x0200, 0x0400)) + list(range(0x0800, 0x76A8)):
         if 0x0800 <= a < 0x7000 and img[a - 0x800] != ref[a - 0x800]:
             continue

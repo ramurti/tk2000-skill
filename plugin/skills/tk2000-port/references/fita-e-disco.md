@@ -228,6 +228,20 @@ disassembly dos tratadores de `LOAD`/`SAVE` do BASIC, tokens 182/183, tabela de 
   se um arquivo existe); o WRITE por cima de um arquivo antigo deixa o fim antigo: OPEN, DELETE,
   OPEN antes de gravar.
 
+### 6.6b RESET, vetor $03F2 e a RAM sob a ROM (VisiCalc, dez/2026)
+
+- A partida da ROM do TK2000 (RESET) confere o byte de força (`$03F4` = `$03F3` EOR `$A5`) e salta
+  para `($03F2)` **com a ROM selecionada**: um programa do Apple que deixa ali o seu reinício (o
+  VisiCalc: `$0800`, o modo de emergência) trava se depender de código na RAM sob a ROM. Aponte o
+  vetor para um trecho na RAM baixa que faça `LDA $C05B` e salte para a camada; antes de voltar ao
+  programa, refaça o que a partida da ROM usou: página zero (`$20-$25`, `$32`, `$36-$39`, `$46-$49`
+  e, no VisiCalc, as variáveis do porte em `$FB-$FD`), `$0400-$04FF` (zerada por `$EC79`) e o
+  vídeo (`$C055`/`$C051` se o programa usa a página 2 em P&B). O lockstep deve ignorar
+  `$03F2-$03F4`. O harness tem `-R TIME` (a tecla RESET, como o F5 do emulador).
+- **BASIC do TK2000 e arquivos do TKDOS**: depois de `READ`, só o `INPUT` lê o arquivo (e para no
+  primeiro `:` ou `,`, com `EXTRA IGNORADO`); o `GET` lê o teclado e fica esperando. Para trocar
+  dados com programas em BASIC, prefira linhas sem `:` e `,` (ou o DIF, com `INPUT A,B`).
+
 ### 6.7 As instruções da entrega (Sky Fox, nov/2026)
 
 - O dono do projeto quis as instruções em português de dois jeitos: um markdown no repositório
@@ -238,6 +252,13 @@ disassembly dos tratadores de `LOAD`/`SAVE` do BASIC, tokens 182/183, tabela de 
   arquivo `.dsk`, os passos no emulador (F2 > Insert disk, `CALL 49408`), num TK2000 de verdade
   (SDisk II ou disquete, passos genéricos), "deixe o disco na unidade", o que muda em relação ao
   original, e um aviso honesto se o jogo só foi testado no emulador. Depois, o manual do jogador.
+- **Um manual completo** (VisiCalc, dez/2026: 36 páginas, português, markdown + `.docx` com
+  `scripts/tk2000/mkdocx.py`, e um cartão de referência de uma página): rode cada passo das lições
+  no emulador (um roteiro de teclas por lição, capturas em `dist/manual/`), capture a mensagem de
+  cada comando e leia as capturas como texto (`scrtext.py`) para citar as mensagens exatas; tire a
+  lista de funções do binário, não do manual original (a versão pode ser outra). Isso achou o que
+  nenhum teste tinha achado (o RESET travando, `FILE EXISTS. Y TO REPLACE`, o `GET` do BASIC).
+  No harness, cada `-T` espera 3 s antes da primeira tecla: conte isso nos tempos das capturas.
 - python-docx continua a numeração entre listas separadas: escreva os números à mão com recuo
   pendente. Junte as linhas de continuação de um item (recuadas) antes de formatar, senão o
   negrito que atravessa a quebra de linha sai literal. Renderize (soffice -> pdf -> pdftoppm) e olhe

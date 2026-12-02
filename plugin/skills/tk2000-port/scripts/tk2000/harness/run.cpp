@@ -222,12 +222,12 @@ static void dump(const std::vector<std::pair<int, int>>& mems) {
 
 static void dumpm() { dump(g_mems); }
 
-struct SEvent { double t; int kind; std::string arg; SDL_Keycode code; };	// kind: 0 captura, 1 tecla apertada, 2 tecla solta, 3 poke, 4 texto digitado
+struct SEvent { double t; int kind; std::string arg; SDL_Keycode code; };	// kind: 0 captura, 1 tecla apertada, 2 tecla solta, 3 poke, 4 texto digitado, 5 RESET
 
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "uso: run TAPE.ct2 [-t SECONDS] [-s TIME:FILE.ppm] [-k TIME:DURATION:KEY] [-m ADDR:LEN]"
-			" [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES] [-T TIME:TEXT]\n");
+			" [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES] [-T TIME:TEXT] [-R TIME]\n");
 		return 2;
 	}
 	double total = 30;
@@ -308,6 +308,8 @@ int main(int argc, char** argv) {
 				else t += val[k];
 			}
 			events.push_back({ atof(val.substr(0, c).c_str()), 4, t, 0 });
+		} else if (opt == "-R") {		// TIME: a tecla RESET (como o F5 do emulador: o reset de todos os dispositivos)
+			events.push_back({ atof(val.c_str()), 5, "", 0 });
 		} else if (opt == "-w") {
 			auto c = val.find(':');
 			events.push_back({ atof(val.substr(0, c).c_str()), 3, val.substr(c + 1), 0 });
@@ -352,6 +354,8 @@ int main(int argc, char** argv) {
 				       cpu.mRegX, cpu.mRegY, cpu.mRegS, cpu.mRegFlags, video.mSecondPage ? 2 : 1);
 #endif
 				dump(mems);
+			} else if (e.kind == 5) {
+				bus.resetAll();
 			} else if (e.kind == 4) {
 				kb.typeText(e.arg);
 			} else if (e.kind == 3) {			// ADDR:HEXBYTES escritos na RAM
