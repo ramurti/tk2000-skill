@@ -172,7 +172,20 @@ disassembly dos tratadores de `LOAD`/`SAVE` do BASIC, tokens 182/183, tabela de 
   formatação feita pelo programa (`/SI` do VisiCalc: as 35 trilhas, com a temporização da RWTS)
   funciona no emulador. Os arquivos de texto gravados assim são lidos pelo TKDOS (`OPEN`/`READ`)
   e vice-versa. Um "sair" que salta para `$Cn00` trava com a RAM sob a ROM ligada: selecione a ROM
-  antes.
+  antes, e de um código que fique visível depois disso (o VisiCalc: `TkQuit` copia os dois finais
+  para `$0500`).
+- **Um disco de programa que também guarda arquivos** (VisiCalc, `scripts/apple/mkvcdsk.py`): o
+  `mkdsk.py` nas trilhas 0-N e um catálogo vazio do DOS 3.3 na trilha 17 (VTOC no setor 0,
+  catálogo encadeado de 15 a 1), com as trilhas 0-N marcadas como ocupadas no mapa do VTOC. O
+  programa e o TKDOS gravam nas outras. Copie o VTOC do formatador do próprio programa (o `/SI` do
+  VisiCalc deixa `$FF $F8` em `$30-$31` e marca livre uma "trilha 35") e confira byte a byte.
+- **Voltar ao BASIC a partir de um programa** (VisiCalc `/SQ`): a partida da ROM (`$FA62`) dá a
+  partida no disco sozinha quando acha a assinatura da interface em `$C101-$C107` (`$FAB6`,
+  `JMP ($0000)` = `$C100`); sem ela, BASIC a frio. Para ir ao BASIC mesmo com a interface: com a
+  ROM selecionada, `JSR $FE84, $FB3B, $FE93, $FE89, $FF3A, $EC79, $FB5F` (o que a partida faz,
+  `$FB5F` limpa a tela e escreve TK2000), copiar `$FB98-$FB9C` para `$03F0-$03F4` e `JMP $FA94`.
+  `$EC79` zera `$0400-$04FF` (não deixe ali o código que faz isso) e nada volta à página 1 da
+  hi-res: `LDA $C054` antes. No emulador, a ROM da interface só aparece com um disco inserido.
 - **Deixe `$C100-$C1FF` livre** no plano da RAM sob a ROM: com o cartucho encaixado, ele mostra
   ali a ROM de partida (o Kung Fu mudou os seus dados compactados de `$C100` para `$C200`).
   Ler `$C090-$C09F` com o motor desligado retorna 0 nos dois emuladores; escritas em `$C100+`
