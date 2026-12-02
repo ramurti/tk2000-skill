@@ -164,6 +164,15 @@ disassembly dos tratadores de `LOAD`/`SAVE` do BASIC, tokens 182/183, tabela de 
   arquivo em `$4000`, início em `$4800`, 40 páginas, dá partida até a tela inicial em poucos
   segundos; nada no jogo mudou). Sem uma parte sob a ROM, o carregador deixa a ROM selecionada,
   como depois de uma carga de fita.
+- **Um programa de Apple com a sua própria RWTS** (VisiCalc, dez/2026: a RWTS do DOS 3.3 dentro do
+  programa) funciona no TK2000 **sem mudar o código de disco**: só o slot. Ele vem da ROM de
+  partida do Apple (o slot × 16 em `$05F8`): ponha `$10` ali antes da partida do programa. O
+  programa pode conferir a assinatura da Disk II na ROM do slot (`$Cn01/03/05/07` = `$20/$00/$03/$3C`):
+  com o cartucho, a ROM de partida aparece em `$C100` mesmo com a RAM sob a ROM ligada. Uma
+  formatação feita pelo programa (`/SI` do VisiCalc: as 35 trilhas, com a temporização da RWTS)
+  funciona no emulador. Os arquivos de texto gravados assim são lidos pelo TKDOS (`OPEN`/`READ`)
+  e vice-versa. Um "sair" que salta para `$Cn00` trava com a RAM sob a ROM ligada: selecione a ROM
+  antes.
 - **Deixe `$C100-$C1FF` livre** no plano da RAM sob a ROM: com o cartucho encaixado, ele mostra
   ali a ROM de partida (o Kung Fu mudou os seus dados compactados de `$C100` para `$C200`).
   Ler `$C090-$C09F` com o motor desligado retorna 0 nos dois emuladores; escritas em `$C100+`

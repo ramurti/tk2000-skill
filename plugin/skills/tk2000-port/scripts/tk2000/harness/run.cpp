@@ -232,6 +232,7 @@ int main(int argc, char** argv) {
 	}
 	double total = 30;
 	FILE* vidf = nullptr;
+	std::string dataDisk;		// -D: disco no drive junto com a fita
 	std::vector<SEvent> events;
 	std::vector<std::pair<int, int>>& mems = g_mems;
 	for (int i = 2; i + 1 < argc; i += 2) {
@@ -295,6 +296,8 @@ int main(int argc, char** argv) {
 			g_flip_from = atof(val.substr(0, c).c_str());
 			g_flipf = fopen(val.substr(c + 1).c_str(), "wb");
 #endif
+		} else if (opt == "-D") {
+			dataDisk = val;
 		} else if (opt == "-V") {
 			vidf = fopen(val.c_str(), "wb");
 		} else if (opt == "-T") {		// TIME:TEXT digitado como no menu "Type" (\n = RETURN)
@@ -322,6 +325,10 @@ int main(int argc, char** argv) {
 	const bool isDisk = media.size() > 4 && media.substr(media.size() - 4) == ".dsk";
 	if (isDisk ? !disk.insert(argv[1]) : !tape.insertCt2(argv[1])) {
 		fprintf(stderr, "não foi possível ler %s\n", argv[1]);
+		return 1;
+	}
+	if (!dataDisk.empty() && !disk.insert(dataDisk.c_str())) {
+		fprintf(stderr, "não foi possível ler %s\n", dataDisk.c_str());
 		return 1;
 	}
 	kb.typeText(isDisk ? "CALL 49408\n" : "LOADT\n");
@@ -390,5 +397,6 @@ int main(int argc, char** argv) {
 		printf("áudio: %zu amostras -> %s\n", wavRec.samples.size(), wavRec.file.c_str());
 	}
 	dump(mems);
+	disk.eject();		// grava no arquivo as trilhas alteradas
 	return 0;
 }

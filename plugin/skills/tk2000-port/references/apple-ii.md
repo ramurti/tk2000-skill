@@ -203,6 +203,21 @@ instrução (`scripts/apple/vclockstep.py`).
 - **Teclas no lockstep**: no porte, segure a tecla na matriz até ela entrar na fila; o Apple recebe o
   código no latch na mesma chamada da leitura do teclado (conte as chamadas; cuidado com o erro de
   um: a tecla entra na chamada em que foi apertada).
+- **Dê tempo ao programa entre as teclas** (`-w N`): o VisiCalc só desenha o eco da linha de
+  edição quando o usuário demora; com a tecla entregue na primeira leitura do teclado, os dois lados
+  nunca desenham aquilo e a comparação da tela no ponto de espera não vê. Espere N leituras sem
+  tecla e compare a tela também na leitura em que a tecla entra.
+- **Disco no lockstep** (`disk2.py`, `-D`): a mesma Disk II (nibbles, com gravação, sem tempo) nos
+  dois lados e **no mesmo slot** (o do TK2000, 1; o Apple do py65 não tem ROM, o slot é só um
+  número): o slot guardado na memória (`$05F8`, o bloco de parâmetros) fica igual e não precisa de
+  exceção. Ponha a ROM de partida da interface em `$C100` dos dois (programas conferem a assinatura
+  da Disk II ali). No fim, compare as imagens decodificadas dos dois; e rode os mesmos comandos no
+  emulador de verdade (com o `-D` do harness): a imagem dele, setor a setor, deve ser idêntica à do
+  Apple (VisiCalc: idêntica nos 140K, depois de formatar, gravar, DIF e apagar).
+- **Registradores de rotinas trocadas guardados na memória**: um valor de X que sobra da troca de
+  banco do Apple (que o porte não roda) e é guardado por uma rotina genérica aparece como
+  diferença de memória; confira de onde vem (registre o último PC que mudou o registrador) antes
+  de pôr o byte na lista dos ignorados.
 
 ### 9.5 Do lockstep ao disco que roda no TK2000 (Sky Fox, nov/2026)
 

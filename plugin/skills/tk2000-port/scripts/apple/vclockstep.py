@@ -28,6 +28,7 @@ from array import array
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from a2boot import Apple, Mem
+from disk2 import Disk2, boot_rom
 from sfboot import load_applewin
 from py65.devices.mpu6502 import MPU
 
@@ -75,6 +76,20 @@ for pc in range(0x10000):
 class AppleVC(Apple):
     def __init__(self, dsk):
         super().__init__(dsk)
+        self.disk = None                              # -D: uma Disk II no slot 1 (tools/disk2.py)
+
+    def read(self, addr):
+        if self.disk and 0xC090 <= addr < 0xC0A0:
+            return self.disk.access(addr)
+        if self.disk and 0xC100 <= addr < 0xC200:   # a ROM da Disk II no slot 1
+            return self.rom1[addr - 0xC100]
+        return super().read(addr)
+
+    def write(self, addr, v):
+        if self.disk and 0xC090 <= addr < 0xC0A0:
+            self.disk.access(addr, True, v)
+            return
+        super().write(addr, v)
 
     def logical(self, a):
         """o byte no endereço lógico a da planilha (os bancos como o L47B4 do VisiCalc os usa)"""
@@ -109,8 +124,11 @@ class TK:
         self.matrix = [0] * 8
         self.shift = False
         self.ctrl = False
+        self.disk = None                              # -D: a interface de disco (slot 1)
 
     def read(self, a):
+        if self.disk and 0xC090 <= a < 0xC0A0:
+            return self.disk.access(a)
         if 0xC000 <= a < 0xC100:
             if a < 0xC020:
                 if self.kbout == 1 and self.shift:
@@ -128,6 +146,9 @@ class TK:
         return self.ram[a]
 
     def write(self, a, v):
+        if self.disk and 0xC090 <= a < 0xC0A0:
+            self.disk.access(a, True, v)
+            return
         if 0xC000 <= a < 0xC100:
             if a < 0xC010:
                 self.kbout = v
@@ -199,7 +220,7 @@ def parse_keys(s):
 
 
 # ---------------------------------------------------------------------------------------------
-def build():
+def build(data_disk=None):
     ap = AppleVC(open(DSK, 'rb').read())
     ma = MPU(memory=Mem(ap))
     ap.mpu = ma
@@ -227,6 +248,12 @@ def build():
     mp = open(LBL.replace('.lbl', '.map')).read()
     end = int(re.search(r'^TKHIGH\s+([0-9A-F]+)\s+([0-9A-F]+)', mp, re.M).group(2), 16)
     tk.ram[0xC200:end + 1] = img[load:load + end + 1 - 0xC200]
+    if data_disk:                                     # o mesmo disco nos dois, no slot 1 ($05F8 = slot x 16,
+        d = open(data_disk, 'rb').read()              # como o TkBoot do porte o põe)
+        ap.disk, tk.disk = Disk2(d), Disk2(d)
+        ap.rom1 = boot_rom()                          # $C100: no TK2000, a ROM de partida da interface
+        tk.ram[0xC100:0xC200] = ap.rom1               # (a camada começa em $C200)
+        ap.ram[0x05F8] = tk.ram[0x05F8] = 0x10
     for m in (ma, mt):
         m.pc, m.sp, m.a, m.x, m.y, m.p = COLD, 0xFF, 0, 0, 0, 0x34
     mt.processorCycles = ma.processorCycles
@@ -238,6 +265,8 @@ class Side:
         self.name, self.m, self.mpu, self.home = name, mach, mpu, home
         self.pcs = array('H')
         self.n = 0                                    # instruções
+        self.snapfn = None                            # a tela (24 linhas de 40) na 1ª leitura do teclado
+        self.snap = None                              # depois do ponto de conferência
 
     def run_to_idle(self, pending=None, max_steps=30_000_000):
         """roda até o laço de espera ($0FCE) com a fila de teclas vazia e, se pending, depois de a
@@ -289,6 +318,11 @@ def compare(ap, tk, delta, sym, ma, mt):
     # a entrada de teclas (fila, a última tecla e as marcas dela, o temporário do L63B9): com as setas do
     # porte, o Apple recebe duas teclas (espaço e ←/→) para uma, e esses bytes deixam de bater
     ignore |= set(range(0x68C9, 0x68F1)) | {0x769B}
+    # o X guardado pelo L1AB5 (comandos de disco): no Apple, o resto do LDX L65B5 da troca de banco
+    # ($08C3), que o porte não roda; o L1AB5 só o guarda e devolve (as sequências de PCs são iguais)
+    # (e o X que o L137F guarda depois de um comando de disco: o mesmo resto, usado só num erro,
+    # quando o comando o põe)
+    ignore |= {0x7544, 0x753F}
     for a in list(range(0x0200, 0x0400)) + list(range(0x0800, 0x76A8)):
         if 0x0800 <= a < 0x7000 and img[a - 0x800] != ref[a - 0x800]:
             continue
@@ -340,12 +374,22 @@ def main():
     p.add_argument('-c', help='ARQ: grava os PCs do VisiCalc que rodaram (cobertura)')
     p.add_argument('-p', action='append', default=[], help='ADDR=VAL: muda um byte só no porte, depois da '
                    'partida (para conferir que o lockstep acha uma diferença)')
+    p.add_argument('-w', type=int, default=0, help='N: antes de cada tecla, N leituras do teclado sem '
+                   'tecla (o que o VisiCalc faz enquanto espera: o eco da linha de edição)')
+    p.add_argument('-D', help='DSK: um disco no slot 1 dos dois lados; no fim, as imagens gravadas '
+                   'pelos dois são comparadas')
+    p.add_argument('-o', help='PREFIXO: grava PREFIXO-apple.dsk e PREFIXO-tk.dsk no fim (com -D)')
     args = p.parse_args()
     text = args.k if not args.f else open(args.f).read().replace('\n', '')
     keys = parse_keys(text)
-    ap, ma, tk, mt, delta, sym = build()
+    ap, ma, tk, mt, delta, sym = build(args.D)
     A = Side('Apple', ap, ma, home=apple_home)
     T = Side('TK', tk, mt)
+    # a tela também é comparada na leitura do teclado em que a tecla entra: com -w N (N leituras
+    # sem tecla antes de cada uma), o que o VisiCalc desenha enquanto espera (o eco da linha de
+    # edição) entra na comparação
+    A.snapfn = lambda: apple_text(ap)
+    T.snapfn = lambda: [bytes(tk.ram[sym['TXT56'] + r * 56:sym['TXT56'] + r * 56 + 40]) for r in range(24)]
     total_diff = 0
 
     def check(label, pcs=True):
@@ -358,6 +402,12 @@ def main():
             total_diff += 1
             return False
         diffs = compare(ap, tk, delta, sym, ma, mt)
+        if A.snap is not None and T.snap is not None:
+            for r in range(24):
+                if A.snap[r] != T.snap[r]:
+                    diffs.append('tela (na leitura do teclado) linha %d:\n   Apple %s\n   TK    %s' % (
+                        r, show(A.snap[r]), show(T.snap[r])))
+        A.snap = T.snap = None
         if diffs:
             total_diff += 1
             print('%s: %d diferenças' % (label, len(diffs)))
@@ -386,7 +436,10 @@ def main():
         def pend_tk(n, k=k):
             q = tk.ram[KEYQ_IN]
             if 'q' not in got:
+                if n < args.w:                        # -w: o usuário demora; o VisiCalc espera
+                    return False
                 got['q'] = q
+                T.snap = T.snapfn()
                 tk.press(k)
                 return False
             if q != got['q']:
@@ -408,8 +461,10 @@ def main():
             if len(seq) == 2 and ap.ram[0x6E2D]:      # no meio de uma entrada o espaço é um caractere:
                 seq = ['\r'] + seq                   # termina a entrada antes (o que o porte faz)
         for j, c in enumerate(seq):
-            def pend_ap(n, ch=c, when=(when if j == 0 else 0)):
+            def pend_ap(n, ch=c, when=(when if j == 0 else 0), first=(j == 0)):
                 if n == when:
+                    if first:
+                        A.snap = A.snapfn()
                     ap.key = apple_code(ch)
                 return n >= when and not (ap.key & 0x80)
             if not A.run_to_idle(pend_ap):
@@ -427,6 +482,18 @@ def main():
     if args.d:
         hdr = bytes([ap.ram[0x6E20], ap.ram[0x6E21], ap.ram[0x766F], ap.ram[0x7670]])   # fim do índice, começo das células
         open(args.d, 'wb').write(hdr + bytes(ap.logical(L) for L in range(0x76A8, TOP + 8)))
+    if args.D:
+        da, dt = ap.disk.decode(), tk.disk.decode()
+        orig = open(args.D, 'rb').read()
+        ns = sum(da[i:i + 256] != orig[i:i + 256] for i in range(0, len(da), 256))
+        print('disco: %d setores mudaram; %d nibbles gravados no Apple, %d no TK; setores ilegíveis %d/%d; '
+              'as imagens dos dois lados: %s' % (ns, ap.disk.written, tk.disk.written, len(ap.disk.bad),
+                                                 len(tk.disk.bad), 'IGUAIS' if da == dt else 'DIFERENTES'))
+        if da != dt:
+            total_diff += 1
+        if args.o:
+            open(args.o + '-apple.dsk', 'wb').write(da)
+            open(args.o + '-tk.dsk', 'wb').write(dt)
     if args.c:
         open(args.c, 'w').write(''.join('%04X\n' % pc for pc in sorted(cover)))
     print('%d teclas, %d PCs do VisiCalc comparados, instruções: Apple %d, TK %d; %s' % (
