@@ -135,6 +135,13 @@ Consequências:
   cor inesperada; o River Raid corrige as margens do rio ligando o bit do pixel esquerdo de uma
   coluna ímpar a partir do vizinho da esquerda ("edge fix").
 - O modo mono (`$C051`) mostra os pixels individualmente, em branco.
+- Texto com mais de 40 colunas (56 = 280 / 5): precisa de uma fonte de 5 pontos de largura (4 de
+  letra + 1 de espaço). Fontes boas e livres: as **misc-fixed do X11** (`5x8`, `5x7`, `4x6`, domínio
+  público; no Linux em `/usr/share/fonts/X11/misc/*.pcf.gz`, lidas com `PIL.PcfFontFile`: cada glifo já
+  é a célula inteira). No VisiCalc o dono do projeto preferiu a `5x8` do X11 à 5×8 do VI65, com o "."
+  trocado por um quadrado de 2×2 (o do X11 é um losango que parece "+"). Copie o arquivo da fonte para
+  `reference/` do projeto (não dependa do sistema) e mostre as opções desenhando uma tela real
+  capturada do emulador com cada fonte (confira primeiro que a fonte atual reproduz a captura).
 - O emulador desenha a tela a partir da memória uma vez por bloco emulado (sem temporização de
   varredura), então o tearing no emulador não parece exatamente com o do hardware.
 
