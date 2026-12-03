@@ -5,6 +5,7 @@
 // run TAPE.ct2|DISK.dsk (boot com CALL 49408; tempos contados dali) [-t SECONDS] [-s TIME:FILE.ppm]... [-k TIME:DURATION:KEY]... [-m ADDR:LEN]...
 //     [-a TIME:DURATION:FILE.wav] [-w TIME:ADDR:HEXBYTES]
 //   tempos em segundos emulados contados a partir do Play; KEY = left right up down space return ctrl ou uma letra;
+//   -k KEY também aceita um caractere (dígito, símbolo; < e > com SHIFT); -n: não digita CALL 49408/LOADT;
 //   -V ARQ grava um quadro RGB cru (280x192) a cada passo de MS_TO_RUN ms (31,25 quadros/s), para o ffmpeg;
 //   -a grava a saída de áudio do emulador (as amostras do CAudio, como o tocador SDL as recebe)
 #include "pch.h"
@@ -200,12 +201,15 @@ static SDL_Keycode keyCode(const std::string& name) {
 	if (name == "return") return SDLK_RETURN;
 	if (name == "fire") return SDLK_PERIOD;
 	if (name == "ctrl") return SDLK_LCTRL;
+	if (name == "<") return SDLK_COMMA;		// com SHIFT (o arg "S" do evento)
+	if (name == ">") return SDLK_PERIOD;
 	return (SDL_Keycode)tolower(name[0]);
 }
 
-static void key(SDL_Keycode code, bool down) {
+static void key(SDL_Keycode code, bool down, bool shift = false) {
 	SDL_KeyboardEvent e{};
 	e.keysym.sym = code;
+	e.keysym.mod = shift ? KMOD_LSHIFT : KMOD_NONE;
 	e.state = down ? SDL_PRESSED : SDL_RELEASED;
 	kb.keyEvent(e);
 }
@@ -222,6 +226,7 @@ static void dump(const std::vector<std::pair<int, int>>& mems) {
 
 static void dumpm() { dump(g_mems); }
 
+bool g_noauto = false;		// -n
 struct SEvent { double t; int kind; std::string arg; SDL_Keycode code; };	// kind: 0 captura, 1 tecla apertada, 2 tecla solta, 3 poke, 4 texto digitado, 5 RESET
 
 int main(int argc, char** argv) {
@@ -245,9 +250,11 @@ int main(int argc, char** argv) {
 		} else if (opt == "-k") {
 			auto c1 = val.find(':'), c2 = val.find(':', c1 + 1);
 			double t = atof(val.substr(0, c1).c_str()), d = atof(val.substr(c1 + 1, c2 - c1 - 1).c_str());
-			SDL_Keycode k = keyCode(val.substr(c2 + 1));
-			events.push_back({ t, 1, "", k });
-			events.push_back({ t + d, 2, "", k });
+			std::string name = val.substr(c2 + 1);
+			SDL_Keycode k = keyCode(name);
+			std::string sh = (name == "<" || name == ">") ? "S" : "";
+			events.push_back({ t, 1, sh, k });
+			events.push_back({ t + d, 2, sh, k });
 		} else if (opt == "-a") {
 			auto c1 = val.find(':'), c2 = val.find(':', c1 + 1);
 			wavRec.from = atof(val.substr(0, c1).c_str());
@@ -296,6 +303,9 @@ int main(int argc, char** argv) {
 			g_flip_from = atof(val.substr(0, c).c_str());
 			g_flipf = fopen(val.substr(c + 1).c_str(), "wb");
 #endif
+		} else if (opt == "-n") {		// não digita CALL 49408 / LOADT (o roteiro digita; tempos contados do disco no drive)
+			g_noauto = true;
+			i--;
 		} else if (opt == "-D") {
 			dataDisk = val;
 		} else if (opt == "-V") {
@@ -333,7 +343,7 @@ int main(int argc, char** argv) {
 		fprintf(stderr, "não foi possível ler %s\n", dataDisk.c_str());
 		return 1;
 	}
-	kb.typeText(isDisk ? "CALL 49408\n" : "LOADT\n");
+	if (!g_noauto) kb.typeText(isDisk ? "CALL 49408\n" : "LOADT\n");
 	while (kb.isTyping()) {
 		run(0.1);
 	}
@@ -365,7 +375,7 @@ int main(int argc, char** argv) {
 					ram[a++] = (byte)strtol(e.arg.substr(k, 2).c_str(), nullptr, 16);
 				}
 			} else {
-				key(e.code, e.kind == 1);
+				key(e.code, e.kind == 1, e.arg == "S");
 			}
 		}
 		if (now >= total - 1e-9) {
