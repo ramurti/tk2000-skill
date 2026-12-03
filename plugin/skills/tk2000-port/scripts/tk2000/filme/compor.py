@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Monta o filme: cada quadro do emulador (build/filme/video.rgb, 280x192 RGB, 31,25 por segundo)
 dentro do monitor da foto do TK2000 (a mesma conta do emulador com a moldura, WindowSDL.cpp), com as
-teclas apertadas acesas (build/filme/teclas.json), e passa para o ffmpeg com o som do emulador.
+teclas apertadas afundando (build/filme/teclas.json), e passa para o ffmpeg com o som do emulador e,
+com --sons, o som das teclas.
 
-    compor.py SAIDA.mp4 [--quadro N]   (--quadro: só um quadro em build/filme/quadro.png, para conferir)
+    compor.py SAIDA.mp4 [--estilo luz|A|B|C] [--sons DIR] [--trecho T0 T1] [--quadro N]
+      --estilo   a tecla apertada: B (o padrão, a escolhida em 03/12/2026: desce 3 px, na sombra),
+                 A (2 px), C (encolhe), luz (acesa em âmbar, a do primeiro filme)
+      --sons     os WAV de tools/mkkeyclick.py do emulador, misturados nos tempos das teclas
+      --trecho   só esse pedaço (em segundos), para comparar
+      --quadro   só um quadro em build/filme/quadro.png, para conferir
 """
 import json, os, subprocess, sys
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from teclado import KEYS
 
@@ -31,18 +37,70 @@ glass = (gx0, gy0, gx1, gy1)
 glass_bg = bg.crop(glass)
 glass_fr = frame.crop(glass)
 
-# a tecla acesa: mais clara, um pouco âmbar, com cantos arredondados
+# a tecla apertada (--estilo): "luz" acesa em âmbar; A, B, C afundada, como se uma mão invisível
+# a apertasse (a tampa desce, aparece a fresta escura por cima, a tecla fica um pouco na sombra)
+FRESTA = (16, 9, 5)                   # a cor entre as teclas na foto
+ESTILO = sys.argv[sys.argv.index('--estilo') + 1] if '--estilo' in sys.argv else 'B'
+AFUNDA = {'A': (2, 0.92, 1.0), 'B': (3, 0.84, 1.0), 'C': (1, 0.88, 0.94)}   # descida, brilho, escala
+
+
+def apertada(reg):
+    w, h = reg.size
+    if ESTILO == 'luz':
+        hi = ImageEnhance.Brightness(reg).enhance(1.9)
+        return Image.blend(hi, Image.new('RGB', reg.size, (255, 176, 70)), 0.28), 6
+    dy, br, sc = AFUNDA[ESTILO]
+    out = ImageEnhance.Brightness(reg).enhance(0.45)       # a fresta que aparece fica na sombra
+    cap = ImageEnhance.Brightness(reg).enhance(br)
+    if sc != 1.0:
+        cw, ch = round(w * sc), round(h * sc)
+        out.paste(cap.resize((cw, ch), Image.LANCZOS), ((w - cw) // 2, (h - ch) // 2 + dy))
+    else:
+        out.paste(cap.crop((0, 0, w, h - dy)), (0, dy))
+    return out, 4
+
+
 lit = {}
 for k, b in KEYS.items():
     reg = base.crop(b)
-    hi = ImageEnhance.Brightness(reg).enhance(1.9)
-    hi = Image.blend(hi, Image.new('RGB', reg.size, (255, 176, 70)), 0.28)
+    hi, r = apertada(reg)
     mask = Image.new('L', reg.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, reg.size[0] - 1, reg.size[1] - 1), 6, fill=255)
+    if ESTILO == 'luz':
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, reg.size[0] - 1, reg.size[1] - 1), r, fill=255)
+    else:                               # bordas suaves: sem emenda com a foto em volta
+        ImageDraw.Draw(mask).rounded_rectangle((2, 1, reg.size[0] - 3, reg.size[1] - 2), r, fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(1.5))
     lit[k] = (hi, mask)
 
 info = json.load(open(D + '/teclas.json'))
 keys = info['keys']
+
+# o som das teclas (--sons DIR: os WAV de tools/mkkeyclick.py do emulador) misturado ao do emulador
+GRANDES = {'space', 'return', 'shift', 'shift2', 'ctrl'}
+
+
+def som_com_teclas(pasta):
+    import array, random, wave
+    w = wave.open(D + '/som.wav')
+    rate = w.getframerate()
+    som = array.array('h', w.readframes(w.getnframes()))
+    if sys.byteorder != 'little':
+        som.byteswap()
+    def le(nome):
+        v = wave.open('%s/%s.wav' % (pasta, nome))
+        return array.array('h', v.readframes(v.getnframes()))
+    rnd = random.Random(2000)
+    for name, t0, t1 in keys:
+        for t, k in ((t0, 'press'), (t1, 'release')):
+            clip = le('big_' + k if name in GRANDES else '%s%d' % (k, rnd.randrange(4)))
+            i0 = int(t * rate)
+            for i, v in enumerate(clip):
+                if i0 + i < len(som):
+                    som[i0 + i] = max(-32768, min(32767, som[i0 + i] + v))
+    out = wave.open(D + '/som-teclas-%s.wav' % os.path.basename(pasta.rstrip('/')), 'wb')
+    out.setnchannels(1); out.setsampwidth(2); out.setframerate(rate)
+    out.writeframes(som.tobytes())
+    return D + '/som-teclas-%s.wav' % os.path.basename(pasta.rstrip('/'))
 
 
 def compose(raw, t):
@@ -71,13 +129,19 @@ def main():
         f.seek(i * W * H * 3)
         compose(f.read(W * H * 3), i / FPS).save(D + '/quadro.png')
         return
+    i0, i1 = 0, n
+    if '--trecho' in sys.argv:          # --trecho T0 T1: só esse pedaço (em segundos)
+        k = sys.argv.index('--trecho')
+        i0, i1 = int(float(sys.argv[k + 1]) * FPS), min(n, int(float(sys.argv[k + 2]) * FPS))
+        f.seek(i0 * W * H * 3)
+    audio = som_com_teclas(sys.argv[sys.argv.index('--sons') + 1]) if '--sons' in sys.argv else D + '/som.wav'
     ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error',
                            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (FW, OUTH),
-                           '-framerate', '125/4', '-i', '-', '-i', D + '/som.wav',
+                           '-framerate', '125/4', '-i', '-', '-ss', '%.3f' % (i0 / FPS), '-i', audio,
                            '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p',
                            '-r', '30', '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart',
                            out], stdin=subprocess.PIPE)
-    for i in range(n):
+    for i in range(i0, i1):
         raw = f.read(W * H * 3)
         ff.stdin.write(compose(raw, (i + 1) / FPS).tobytes())
         if i % 1000 == 0:

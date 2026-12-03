@@ -83,6 +83,15 @@ Os números de seção (§n) são os do guia de porte original, mantidos para qu
 - Revise você mesmo as capturas de tela antes de dizer ao dono do projeto que algo funciona;
   quando a qualidade visual ou de áudio está em jogo, gere arquivos que o dono do projeto possa
   abrir direto (`build/` do projeto, caminhos absolutos).
+- **Testar a janela do emulador sem abrir janela** (uma mudança no `WindowSDL.cpp`, no menu, na
+  moldura): um programa pequeno que cria `CBus`, `CRam`, `CVideo`, `CKeyboard` e `CWindowSDL`,
+  manda eventos de tecla com `keyEvent`, chama `render` e lê a imagem com `SDL_RenderReadPixels`
+  (`SDL_SaveBMP`). Rode com `SDL_VIDEODRIVER=offscreen SDL_RENDER_DRIVER=software`: sem o
+  renderizador de software, o offscreen (EGL) desenha num canto, em outra escala, e a captura
+  engana. Compare os pixels com a conta esperada, não só a olho: um desfoque com pesos que somavam
+  1,2 deu opacidade 1,44, que num `byte` virou 111 (a tecla saiu "fantasma", meio transparente).
+  O `CRam::mRam` é privado: `#define private public` só no programa de teste (animação do teclado do
+  emulador, VisiCalc).
 
 ## 11. Checklist para um porte novo
 
